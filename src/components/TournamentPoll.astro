@@ -1,0 +1,388 @@
+---
+import { mixes } from "../mixes";
+import { attendanceOptions, purchaseOptions, tournament } from "../tournament";
+import "../styles/tournament.css";
+
+const hasFilm = Object.keys(import.meta.glob("/public/art/turnier/frost.mp4")).length > 0;
+const photos = new Set(Object.keys(import.meta.glob("/public/art/turnier/cups/*.webp")));
+const cupImage = (mix) => {
+  const path = `/art/turnier/cups/${mix.id}.webp`;
+  return photos.has(`/public${path}`) ? path : mix.image;
+};
+---
+<dialog class="tournament" id="turnier" aria-labelledby="turnier-title" data-event={tournament.id}>
+  <div class="tournament-panel">
+    <section class="tournament-scene" aria-label="Vorschau der Eissorten">
+      {hasFilm && <video class="tournament-film" data-src="/art/turnier/frost.mp4" muted playsinline preload="none" aria-hidden="true"></video>}
+      <div class="tournament-court" aria-hidden="true"></div>
+      <span class="tournament-scene-word" aria-hidden="true">LEANICE</span>
+      <div class="tournament-gallery" data-gallery tabindex="0" role="group" aria-label="Sortenkarussell. Zum Wechseln wischen oder Pfeiltasten drücken.">
+        {mixes.map((mix, index) => (
+          <div class="tournament-slide" data-slide={mix.id} style={`--cup-accent: ${mix.accent}`} aria-hidden={index !== 0}>
+            <img class="tournament-product" src={cupImage(mix)} alt="" width="620" height="620" loading={index === 0 ? "eager" : "lazy"} decoding="async" draggable="false" />
+          </div>
+        ))}
+      </div>
+      <button class="tournament-arrow tournament-arrow-prev" type="button" data-direction="-1" aria-label="Vorherige Eissorte">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 19-7-7 7-7" /></svg>
+      </button>
+      <button class="tournament-arrow tournament-arrow-next" type="button" data-direction="1" aria-label="Nächste Eissorte">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+      </button>
+      <div class="tournament-gallery-label" aria-live="polite" aria-atomic="true">
+        <span data-gallery-name>{mixes[0].name}</span>
+        <span class="tournament-gallery-dots" aria-hidden="true">{mixes.map((_, index) => <i class:list={[index === 0 && "is-current"]}></i>)}</span>
+      </div>
+    </section>
+
+    <div class="tournament-content">
+      <button class="tournament-close" type="button" aria-label="Abstimmung schließen" data-close><span aria-hidden="true">×</span></button>
+      <p class="tournament-kicker"><span>{tournament.name}</span>{tournament.dateLabel && <span>{tournament.dateLabel}</span>}</p>
+      <h2 tabindex="-1" id="turnier-title">Spieltag.<br /><em>Dein Eis.</em></h2>
+      <div class="tournament-progress" data-progress data-active="1" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+      <form class="tournament-form" data-poll>
+        <fieldset data-step="attendance">
+          <legend tabindex="-1">Bist du am Turniertag in der Schule?</legend>
+          <div class="attendance-options">
+            {attendanceOptions.map(({ id, label }) => (
+              <button type="button" data-attendance={id}>{label}</button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset data-step="quantity" hidden>
+          <legend tabindex="-1">Wie viele Portionen würdest du kaufen?</legend>
+          <div class="quantity-options">
+            {[1, 2, 3, 0].map((n) => <button type="button" data-quantity={n} aria-pressed="false">{n === 0 ? "Kein Eis für mich" : n === 1 ? "1 Portion" : n + " Portionen"}</button>)}
+          </div>
+        </fieldset>
+
+        <fieldset data-step="flavor" hidden>
+          <legend tabindex="-1" data-portion-title>Welche Sorte würdest du nehmen?</legend>
+          <p class="portion-summary" data-portions-summary></p>
+          <div class="tournament-flavors">
+            {mixes.map((mix, index) => (
+              <button class="tournament-flavor" type="button" data-flavor={mix.id} style={`--mix-color: ${mix.accent}`} aria-pressed={index === 0}>
+                <img src={cupImage(mix)} alt="" width="92" height="92" loading="lazy" decoding="async" />
+                <span>{mix.name}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset data-step="likelihood" hidden>
+          <legend tabindex="-1">Wie wahrscheinlich kaufst du diese Auswahl, wenn du am Turniertag da bist?</legend>
+          <p class="portion-summary" data-review></p>
+          <div class="purchase-options">
+            {purchaseOptions.map(({ id, label }) => (
+              <label>
+                <input type="radio" name="likelihood" value={id} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div data-step="saved" class="tournament-saved" hidden>
+          <p tabindex="-1" class="tournament-saved-title">Deine Stimme zählt.</p>
+          <p data-confirmation></p>
+          <button type="button" class="tournament-primary" data-close>Zur Website</button>
+        </div>
+
+        <p data-status class="tournament-status" role="status" hidden></p>
+        <div class="tournament-actions" data-actions>
+          <button class="tournament-link" type="button" data-back hidden>Zurück</button>
+          <button class="tournament-link" type="button" data-close data-skip>Später</button>
+          <button class="tournament-primary" type="submit" data-submit hidden disabled>Stimme abgeben</button>
+        </div>
+        <p class="tournament-note" data-note>Für unsere Mengenplanung. Anonym und unverbindlich.</p>
+      </form>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import { attendanceOptions } from "../tournament.js";
+  import { mixes as mixesForTournament } from "../mixes.js";
+
+  const dialog = document.querySelector("#turnier");
+  const form = dialog.querySelector("[data-poll]");
+  const settings = `leanice-poll:${dialog.dataset.event}`;
+  const prefersStill = matchMedia("(prefers-reduced-motion: reduce)");
+  const video = dialog.querySelector("video");
+  const steps = [...form.querySelectorAll("[data-step]")];
+  const submit = form.querySelector("[data-submit]");
+  const status = form.querySelector("[data-status]");
+  const buttons = [...form.querySelectorAll("[data-flavor]")];
+  const purchaseInputs = [...form.querySelectorAll('input[name="likelihood"]')];
+  const answerControls = form.querySelectorAll("[data-attendance], [data-flavor], [data-quantity], [data-back], input");
+  const gallery = dialog.querySelector("[data-gallery]");
+  const slides = [...gallery.querySelectorAll("[data-slide]")];
+  const dots = [...dialog.querySelectorAll(".tournament-gallery-dots i")];
+  const arrows = [...dialog.querySelectorAll("[data-direction]")];
+  let ballot = readLocal();
+  const quantityButtons = [...form.querySelectorAll("[data-quantity]")];
+  const draft = ballot.draft ?? ballot;
+  let quantity = draft.quantity ?? draft.portions?.length ?? (draft.flavor === "none" ? 0 : 1);
+  let portions = [...(draft.portions ?? (draft.flavor && draft.flavor !== "none" ? [draft.flavor] : []))];
+  let slot = Math.min(draft.slot ?? 0, Math.max(0, quantity - 1));
+  let attendance = draft.attendance ?? null;
+  let flavor = buttons.some((button) => button.dataset.flavor === portions[slot])
+    ? portions[slot]
+    : mixesForTournament[0].id;
+  let likelihood = draft.likelihood ?? null;
+  let activeIndex = Math.max(0, slides.findIndex((slide) => slide.dataset.slide === flavor));
+  let destination = null;
+  let scrollTimer;
+  let galleryWidth = 0;
+  let step = "attendance";
+  let busy = false;
+  let opener;
+  let openedThisPage = false;
+
+  function readLocal() {
+    try { return JSON.parse(localStorage.getItem(settings)) || {}; }
+    catch { return {}; }
+  }
+
+  function storeLocal(next) {
+    ballot = next;
+    try { localStorage.setItem(settings, JSON.stringify(next)); }
+    catch { /* Voting can still work without browser storage. */ }
+  }
+
+  function rememberDraft() {
+    storeLocal({ ...ballot, draft: { attendance, quantity, portions: portions.slice(0, quantity), slot, likelihood, step } });
+  }
+
+  function names(ids) {
+    return ids.map((id) => mixesForTournament.find((mix) => mix.id === id)?.name).filter(Boolean).join(" · ");
+  }
+
+  function chooseSlot(index) {
+    slot = index;
+    const mixIndex = mixesForTournament.findIndex((mix) => mix.id === portions[slot]);
+    select(Math.max(0, mixIndex), { initial: true });
+    flavor = mixesForTournament[activeIndex].id;
+    portions[slot] = flavor;
+    show("flavor");
+    rememberDraft();
+  }
+
+  function tell(message = "") {
+    status.hidden = !message;
+    status.textContent = message;
+  }
+
+  function syncSelection() {
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.flavor === flavor));
+    for (const button of quantityButtons) button.setAttribute("aria-pressed", String(Number(button.dataset.quantity) === quantity));
+    const canSubmit = step === "quantity" || step === "flavor" || (step === "likelihood" && !!likelihood);
+    submit.disabled = !canSubmit || busy;
+    submit.textContent = (step === "quantity" && quantity > 0) || step === "flavor" ? "Weiter" : "Stimme abgeben";
+    dialog.style.setProperty("--vote-glow", mixesForTournament[activeIndex].accent);
+  }
+
+  function select(index, { fromScroll = false, initial = false } = {}) {
+    activeIndex = index;
+    const mix = mixesForTournament[index];
+    if (!initial && step === "flavor") {
+      flavor = mix.id;
+      portions[slot] = flavor;
+      rememberDraft();
+    }
+    dialog.querySelector("[data-gallery-name]").textContent = mix.name;
+    slides.forEach((slide, position) => slide.setAttribute("aria-hidden", String(position !== index)));
+    dots.forEach((dot, position) => dot.classList.toggle("is-current", position === index));
+    syncSelection();
+
+    if (fromScroll || !gallery.clientWidth) return;
+    const target = index * gallery.clientWidth;
+    destination = target;
+    gallery.scrollTo({ left: target, behavior: "instant" });
+  }
+
+  function advance(direction) {
+    if (busy || step === "saved") return;
+    select((activeIndex + direction + slides.length) % slides.length);
+  }
+
+  function settleGallery() {
+    if (!dialog.open || busy || step === "saved" || !gallery.clientWidth) return;
+    const current = gallery.scrollLeft;
+    const index = Math.min(slides.length - 1, Math.max(0, Math.round(current / gallery.clientWidth)));
+    if (destination !== null && Math.abs(current - destination) < 3) {
+      destination = null;
+      return;
+    }
+    destination = null;
+    if (index !== activeIndex) select(index, { fromScroll: true });
+  }
+
+  function show(next, focus = true) {
+    step = next;
+    const choosing = next === "flavor";
+    const counting = next === "quantity";
+    const rating = next === "likelihood";
+    const saved = next === "saved";
+    for (const section of steps) section.hidden = section.dataset.step !== next;
+    dialog.dataset.step = next;
+    dialog.querySelector("[data-progress]").dataset.active = rating ? "4" : choosing ? "3" : counting ? "2" : "1";
+    dialog.querySelector("[data-progress]").hidden = saved;
+    form.querySelector("[data-back]").hidden = !choosing && !rating && !counting;
+    form.querySelector("[data-skip]").hidden = choosing || rating || counting;
+    form.querySelector("[data-actions]").hidden = saved;
+    form.querySelector("[data-note]").hidden = saved;
+    submit.hidden = !choosing && !rating && !counting;
+    if (choosing) {
+      form.querySelector("[data-portion-title]").textContent = quantity === 1 ? "Welche Sorte würdest du nehmen?" : `Portion ${slot + 1} von ${quantity} · Welche Sorte?`;
+      const summary = form.querySelector("[data-portions-summary]");
+      summary.textContent = slot ? "Schon gewählt: " + names(portions.slice(0, slot)) : quantity > 1 ? "Du kannst dieselbe Sorte mehrmals wählen." : "";
+      summary.hidden = !summary.textContent;
+    }
+    if (rating) {
+      form.querySelector("[data-review]").textContent = names(portions.slice(0, quantity));
+      for (const input of purchaseInputs) input.checked = input.value === likelihood;
+    }
+    for (const arrow of arrows) arrow.disabled = saved || busy;
+    gallery.tabIndex = saved ? -1 : 0;
+    syncSelection();
+    tell();
+    if (focus) form.querySelector(`[data-step="${next}"] [tabindex]`)?.focus({ preventScroll: true });
+  }
+
+  function open(event) {
+    event?.preventDefault();
+    if (dialog.open) return;
+    opener = event?.currentTarget;
+    openedThisPage = true;
+    const resume = ballot.draft?.step;
+    show(["attendance", "quantity", "flavor", "likelihood"].includes(resume) ? resume : "attendance", false);
+    dialog.showModal();
+    select(activeIndex, { initial: true });
+    document.getElementById("turnier-title").focus({ preventScroll: true });
+    if (video && !prefersStill.matches) {
+      if (!video.src) video.src = video.dataset.src;
+      video.currentTime = 0;
+      video.play().catch(() => {});
+    }
+  }
+
+  async function save() {
+    if (busy || !attendance || (attendance !== "no" && !flavor)) return;
+    const selection = attendance === "no" ? [] : portions.slice(0, quantity);
+    const chosen = attendance === "no" ? null : selection[0] ?? "none";
+    const purchaseIntent = chosen && chosen !== "none" ? likelihood : null;
+    if (chosen && chosen !== "none" && !purchaseIntent) return;
+    const answer = { attendance, flavor: chosen, portions: selection, likelihood: purchaseIntent };
+    if (!ballot.token) {
+      const token = readLocal().token ?? Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      storeLocal({ ...ballot, token });
+    }
+    busy = true;
+    for (const arrow of arrows) arrow.disabled = true;
+    for (const control of answerControls) control.disabled = true;
+    syncSelection();
+    tell("Deine Stimme wird gespeichert …");
+    try {
+      const response = await fetch("/api/turnier", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: ballot.token, ...answer }),
+      });
+      if (!response.ok) throw new Error((await response.json()).error);
+      storeLocal({ token: ballot.token, ...answer, saved: true });
+      const selectedNames = names(selection);
+      form.querySelector("[data-confirmation]").textContent = selectedNames
+        ? `Gespeichert: ${selectedNames}. Danke, das hilft uns beim Planen!`
+        : "Danke! Deine Antwort hilft uns bei der Planung für den Turniertag.";
+      show("saved");
+      for (const link of document.querySelectorAll("[data-open-tournament]")) {
+        if (link.dataset.changeLabel) link.textContent = link.dataset.changeLabel;
+      }
+    } catch (error) {
+      tell(error instanceof TypeError ? "Keine Verbindung. Versuch es bitte noch einmal." : error.message);
+    } finally {
+      busy = false;
+      for (const control of answerControls) control.disabled = false;
+      for (const arrow of arrows) arrow.disabled = step === "saved";
+      syncSelection();
+    }
+  }
+
+  for (const link of document.querySelectorAll("[data-open-tournament]")) {
+    link.addEventListener("click", open);
+    if (ballot.saved && link.dataset.changeLabel) link.textContent = link.dataset.changeLabel;
+  }
+  for (const button of dialog.querySelectorAll("[data-close]")) button.addEventListener("click", () => dialog.close());
+  for (const button of form.querySelectorAll("[data-attendance]")) button.addEventListener("click", () => {
+    attendance = attendanceOptions.find(({ id }) => id === button.dataset.attendance).id;
+    if (attendance === "no") void save();
+    else { show("quantity"); rememberDraft(); }
+  });
+  for (const button of quantityButtons) button.addEventListener("click", () => {
+    quantity = Number(button.dataset.quantity);
+    portions = portions.slice(0, quantity);
+    slot = 0;
+    syncSelection();
+    rememberDraft();
+  });
+  for (const button of buttons) button.addEventListener("click", () => {
+    select(slides.findIndex((slide) => slide.dataset.slide === button.dataset.flavor));
+  });
+  for (const arrow of arrows) arrow.addEventListener("click", () => advance(Number(arrow.dataset.direction)));
+  gallery.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    advance(event.key === "ArrowLeft" ? -1 : 1);
+  });
+  gallery.addEventListener("scroll", () => {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(settleGallery, 130);
+  }, { passive: true });
+  gallery.addEventListener("scrollend", () => {
+    clearTimeout(scrollTimer);
+    settleGallery();
+  });
+  new ResizeObserver(() => {
+    const width = gallery.clientWidth;
+    if (dialog.open && width !== galleryWidth) select(activeIndex, { initial: true });
+    galleryWidth = width;
+  }).observe(gallery);
+  for (const input of purchaseInputs) input.addEventListener("change", () => {
+    likelihood = input.value;
+    rememberDraft();
+    syncSelection();
+  });
+  form.querySelector("[data-back]").addEventListener("click", () => {
+    if (step === "likelihood") chooseSlot(quantity - 1);
+    else if (step === "flavor" && slot > 0) chooseSlot(slot - 1);
+    else show(step === "flavor" ? "quantity" : "attendance");
+    rememberDraft();
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (busy) return;
+    if (step === "quantity" && quantity > 0) chooseSlot(0);
+    else if (step === "flavor" && slot + 1 < quantity) chooseSlot(slot + 1);
+    else if (step === "flavor") { show("likelihood"); rememberDraft(); }
+    else if (step === "quantity" || step === "likelihood") void save();
+  });
+  dialog.addEventListener("close", () => {
+    video?.pause();
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+  });
+  prefersStill.addEventListener("change", (event) => {
+    if (event.matches) video?.pause();
+  });
+
+  function autoOpen() {
+    if (document.hidden || openedThisPage) return;
+    const latest = readLocal();
+    if (location.hash === "#turnier" || !(latest.saved && Array.isArray(latest.portions))) open();
+  }
+  document.addEventListener("visibilitychange", autoOpen);
+  window.addEventListener("pageshow", autoOpen);
+  autoOpen();
+</script>

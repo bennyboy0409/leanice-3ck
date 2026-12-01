@@ -1,0 +1,92 @@
+---
+import "@fontsource-variable/dm-sans/wght.css";
+import "@fontsource/barlow-condensed/latin-600.css";
+import "@fontsource/barlow-condensed/latin-700.css";
+import "@fontsource/barlow-condensed/latin-800.css";
+import "@fontsource/barlow-condensed/latin-800-italic.css";
+import "../styles/global.css";
+import Showcase from "../components/Showcase";
+import TournamentPoll from "../components/TournamentPoll.astro";
+import { tournament } from "../tournament";
+import { Brand, Crown, Icon } from "../components/Icons";
+import { instagram, nextSale } from "../mixes";
+---
+<!doctype html>
+<html lang="de-AT">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#110e0d" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="description" content="LEANICE. Eine cremige Eisbasis mit Protein und unterschiedlichen Mixes. Ein Projekt der Junior Company der 3CK." />
+    <title>LEANICE — Eine Basis. Dein Mix.</title>
+    <link rel="icon" type="image/svg+xml" href="/crown.svg" />
+  </head>
+  <body id="start">
+    <a class="skip-link" href="#content">Zum Inhalt</a>
+    <header class="site-header">
+      <div class="header-inner page-width">
+        <Brand />
+        <nav class="main-nav" aria-label="Hauptnavigation">
+          <a href="#mixes">Die Mixes</a>
+          <a href="#idee">Die Idee</a>
+          {tournament.enabled && <a href="#turnier" data-open-tournament>Schulturnier</a>}
+        </nav>
+        <a class="button button-outline header-cta" href="#verkauf">
+          <span>Zum Verkauf</span> <Icon name="diagonal" size={16} />
+        </a>
+      </div>
+    </header>
+
+    <main id="content">
+      <Showcase client:load />
+      {tournament.enabled && <div class="tournament-reminder page-width"><p>LEANICE beim {tournament.name}</p><a href="#turnier" data-open-tournament data-change-label="Stimme ändern">Wunschmix wählen</a></div>}
+
+      <section class="story" id="idee" aria-labelledby="story-title">
+        <div class="story-inner page-width">
+          <div class="story-copy">
+            <p class="eyebrow">Die Idee der 3CK</p>
+            <h2 id="story-title">Cremig.<br />Mit Protein.</h2>
+            <p>LEANICE ist das Eisprojekt der Junior Company der 3CK. Die Idee ist einfach. Wir nehmen eine gemeinsame Eisbasis mit Protein und mischen Keks, Beeren oder andere Add-ins dazu.</p>
+          </div>
+          <figure class="story-photo">
+            <img src="/art/caramel-detail.webp" width="1080" height="720" alt="Visualisierung einer Kugel Karamelleis mit Keksstücken in einem Eisportionierer" loading="lazy" decoding="async" />
+          </figure>
+        </div>
+      </section>
+
+      <section class="sale" id="verkauf" aria-labelledby="sale-title">
+        <div class="sale-inner page-width">
+          <div class="sale-copy">
+            <p class="eyebrow">Nächster Verkauf</p>
+            <h2 id="sale-title">Wo gibt’s das Eis?</h2>
+            {nextSale ? (
+              <p>{nextSale.date} · {nextSale.time} · {nextSale.location}{nextSale.price && ` · ${nextSale.price}`}</p>
+            ) : (
+              <p>Termin, Uhrzeit und Ort geben wir auf Instagram bekannt.</p>
+            )}
+          </div>
+          <a class="button button-dark" href={instagram.url} target="_blank" rel="noopener noreferrer">
+            <Icon name="instagram" size={20} />
+            <span>{instagram.handle}</span>
+            <Icon name="diagonal" size={18} />
+          </a>
+          <Crown size={280} className="sale-crown" />
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner page-width">
+        <div class="footer-brand">
+          <Brand />
+          <span>Junior Company · 3CK</span>
+        </div>
+        <span class="concept-note">Produktvisualisierung</span>
+        <a class="back-top" href="#start">Nach oben <Icon name="up" size={17} /></a>
+      </div>
+      <p class="footer-credit page-width">Geschäftsführer ~ Sunny Liam</p>
+    </footer>
+    {tournament.enabled && <TournamentPoll />}
+  </body>
+</html>

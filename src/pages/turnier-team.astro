@@ -1,0 +1,154 @@
+---
+import "@fontsource-variable/dm-sans/wght.css";
+import "@fontsource/barlow-condensed/latin-800.css";
+import "./../styles/tournament-team.css";
+import { mixes } from "../mixes";
+import { purchaseOptions, tournament } from "../tournament";
+---
+<!doctype html>
+<html lang="de-AT">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="icon" type="image/svg+xml" href="/crown.svg" />
+  <title>LEANICE · Turnierplanung</title>
+</head>
+<body>
+  <main>
+    <a class="brand" href="/">LEANICE <span>Zur Website</span></a>
+    <p class="kicker">{tournament.name}{tournament.dateLabel && ` · ${tournament.dateLabel}`}</p>
+    <h1>Turnierplanung</h1>
+    <form class="access" data-access>
+      <label for="key">Team-Schlüssel</label>
+      <input id="key" type="password" maxlength="160" required autocomplete="off" />
+      <button type="submit">Auswertung öffnen</button>
+    </form>
+    <p data-status role="status">Die Auswertung ist fürs LEANICE-Team.</p>
+    <section data-results hidden aria-label="Ergebnisse und Mengenplanung">
+      <div class="summary">
+        <article><span>Antworten gesamt</span><strong data-total>0</strong></article>
+        <article><span>Ja · bin da</span><strong data-yes>0</strong></article>
+        <article><span>Vielleicht</span><strong data-maybe>0</strong></article>
+        <article><span>Nein</span><strong data-no>0</strong></article>
+      </div>
+      <div class="plan">
+        <div>
+          <h2>Wie viel nehmen wir mit?</h2>
+          <p>Jede Person zählt oben einmal. Für die Mengenplanung zählt jede ihrer gewählten Portionen einzeln. Passe die Kaufquoten, die Anwesenheit bei „Vielleicht“ und die Reserve an. Die voreingestellten Prozentwerte sind Annahmen.</p>
+        </div>
+        <div class="weights">
+          {purchaseOptions.map(({ id, label, weight }) => (
+            <label>{label} (%)<input type="number" min="0" max="100" step="1" value={weight} data-weight={id} /></label>
+          ))}
+          <label>Kommt bei „Vielleicht“ (%)<input type="number" min="0" max="100" step="1" value="50" data-weight="maybeAttendance" /></label>
+          <label>Reserve (%)<input type="number" min="0" max="100" step="1" value="10" data-weight="buffer" /></label>
+        </div>
+      </div>
+      <div class="table-wrap" tabindex="0" aria-label="Stimmen und Portionen pro Sorte">
+        <table>
+          <caption>Gewünschte und empfohlene Portionen je Sorte</caption>
+          <thead><tr>
+            <th scope="col">Sorte</th><th scope="col">Ja</th><th scope="col">Vielleicht</th>
+            {purchaseOptions.map(({ label }) => <th scope="col">{label}</th>)}
+            <th scope="col">Ohne Angabe</th><th scope="col">Mitnehmen</th>
+          </tr></thead>
+          <tbody>
+            {mixes.map((mix) => <tr data-id={mix.id}>
+              <th scope="row"><img src={mix.thumbnail} width="36" height="36" alt="" />{mix.name}</th>
+              <td data-count="yes">0</td><td data-count="maybe">0</td>
+              {purchaseOptions.map(({ id }) => <td data-count={id}>0</td>)}
+              <td data-count="unknown">0</td><td data-count="plan">0</td>
+            </tr>)}
+            <tr data-id="none">
+              <th scope="row">Kein Eis</th><td data-count="yes">0</td><td data-count="maybe">0</td>
+              <td colspan={purchaseOptions.length + 2}>–</td>
+            </tr>
+          </tbody>
+          <tfoot><tr><th scope="row" colspan={purchaseOptions.length + 4}>Portionen gesamt</th><td data-count="total">0</td></tr></tfoot>
+        </table>
+      </div>
+      <p class="planning-note">Die Spalten zur Kaufwahrscheinlichkeit enthalten die Wunschportionen von „Ja“ und „Vielleicht“ zusammen. Frühere Stimmen ohne Angabe fließen mit den bisherigen Quoten von 70 % bei Ja und 30 % bei Vielleicht ein. Die Reserve kannst du für Gäste ohne Stimme erhöhen.</p>
+      <div class="actions"><button type="button" data-refresh>Aktualisieren</button><button type="button" data-export>CSV herunterladen</button></div>
+    </section>
+  </main>
+</body>
+</html>
+
+<script>
+  import { mixes } from "../mixes";
+  import { calculatePlan } from "../planning.js";
+  import { purchaseOptions } from "../tournament.js";
+
+  const form = document.querySelector("[data-access]");
+  const keyField = document.querySelector("#key");
+  const results = document.querySelector("[data-results]");
+  const status = document.querySelector("[data-status]");
+  let key = new URLSearchParams(location.hash.slice(1)).get("key") ?? "";
+  let votes = [];
+  let totals;
+  let plan;
+  if (key) history.replaceState(null, "", location.pathname);
+
+  function render() {
+    const weights = Object.fromEntries([...document.querySelectorAll("[data-weight]")]
+      .map((input) => [input.dataset.weight, Number(input.value)]));
+    ({ plan, totals } = calculatePlan(votes, mixes, weights));
+    for (const [label, count] of Object.entries(totals)) document.querySelector(`[data-${label}]`).textContent = count;
+    for (const row of plan) {
+      const element = document.querySelector(`[data-id="${row.id}"]`);
+      element.querySelector('[data-count="yes"]').textContent = row.yes;
+      element.querySelector('[data-count="maybe"]').textContent = row.maybe;
+      if (row.id === "none") continue;
+      for (const [label, count] of Object.entries(row.likelihood)) {
+        element.querySelector(`[data-count="${label}"]`).textContent = count;
+      }
+      element.querySelector('[data-count="plan"]').textContent = row.portions;
+    }
+    document.querySelector('[data-count="total"]').textContent = plan.reduce((sum, row) => sum + row.portions, 0);
+  }
+
+  async function load() {
+    status.textContent = "Auswertung wird geladen …";
+    try {
+      const response = await fetch("/api/turnier/auswertung", { headers: { Authorization: `Bearer ${key}` } });
+      if (!response.ok) throw new Error((await response.json()).error);
+      ({ results: votes } = await response.json());
+      form.hidden = true;
+      results.hidden = false;
+      status.textContent = "Stand " + new Intl.DateTimeFormat("de-AT", {
+        dateStyle: "short", timeStyle: "short", timeZone: "Europe/Vienna",
+      }).format(new Date());
+      render();
+    } catch (error) {
+      status.textContent = error instanceof TypeError ? "Die Auswertung konnte nicht geladen werden." : error.message;
+    }
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    key = keyField.value.trim();
+    keyField.value = "";
+    void load();
+  });
+  for (const input of document.querySelectorAll("[data-weight]")) input.addEventListener("input", render);
+  document.querySelector("[data-refresh]").addEventListener("click", load);
+  document.querySelector("[data-export]").addEventListener("click", () => {
+    const intentColumns = [...purchaseOptions, { id: "unknown", label: "Ohne Angabe" }];
+    const rows = [
+      ["Sorte", "Ja (Wunschportionen, bei Kein Eis Personen)", "Vielleicht (Wunschportionen, bei Kein Eis Personen)", ...intentColumns.map(({ label }) => label), "Empfohlene Portionen"],
+      ...plan.map((row) => [
+        row.name, row.yes, row.maybe,
+        ...intentColumns.map(({ id }) => row.id === "none" ? "" : row.likelihood[id]),
+        row.id === "none" ? "" : row.portions,
+      ]),
+    ];
+    const csv = rows.map((row) => row.map((field) => '"' + String(field).replaceAll('"', '""') + '"').join(";")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const anchor = Object.assign(document.createElement("a"), { href: url, download: "leanice-turnierplanung.csv" });
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  if (key) void load();
+</script>
